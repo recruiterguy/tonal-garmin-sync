@@ -15,8 +15,10 @@ services:
       - "${HOST_PORT:-8090}:8080"
     volumes:
       # Persistent state: sync log, movement cache, Garmin tokens.
+      # Pinned to an an absolute NAS path (not ./data) so the data survives
+      # regardless of where Portainer stores its own managed stack directory.
       # Must be writable by uid 1000 (the `node` user the container runs as).
-      - ./data:/data
+      - /volume1/docker/tonal-garmin-sync/data:/data
     healthcheck:
       test:
         [
