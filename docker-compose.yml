@@ -4,10 +4,23 @@ services:
     image: tonal-garmin-sync:latest
     container_name: tonal-garmin-sync
     restart: unless-stopped
-    env_file: .env
+    # No env_file here on purpose: Portainer's Repository build method requires
+    # a stack.env committed in the repo for env_file substitution to work, and
+    # we never want secrets committed to git. Portainer's own "Environment
+    # variables" UI field feeds ${VAR} substitution below regardless of build
+    # method, without needing any file on disk.
     environment:
-      # Only affects log timestamps; FIT files always use absolute UTC times.
       - TZ=${TZ:-UTC}
+      - TONAL_EMAIL=${TONAL_EMAIL}
+      - TONAL_PASSWORD=${TONAL_PASSWORD}
+      - GARMIN_EMAIL=${GARMIN_EMAIL}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET}
+      - PORT=${PORT:-8080}
+      - DATA_DIR=${DATA_DIR:-/data}
+      - POLL_INTERVAL_MINUTES=${POLL_INTERVAL_MINUTES:-0}
+      - POLL_LOOKBACK=${POLL_LOOKBACK:-3}
+      - TONAL_WEIGHT_UNIT=${TONAL_WEIGHT_UNIT:-lb}
+      - GARMIN_DISPLAY_UNIT=${GARMIN_DISPLAY_UNIT:-kg}
     ports:
       # HOST_PORT is what you point Home Assistant at. Change it in .env if
       # something else on the host already uses 8090. The container always
