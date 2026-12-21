@@ -21,6 +21,7 @@ services:
       - POLL_LOOKBACK=${POLL_LOOKBACK:-3}
       - TONAL_WEIGHT_UNIT=${TONAL_WEIGHT_UNIT:-lb}
       - GARMIN_DISPLAY_UNIT=${GARMIN_DISPLAY_UNIT:-kg}
+      - GARMIN_GEAR_NAME=${GARMIN_GEAR_NAME:-}
     ports:
       # HOST_PORT is what you point Home Assistant at. Change it in .env if
       # something else on the host already uses 8090. The container always
