@@ -4,8 +4,8 @@ Usage:
     python garmin_details.py <tokenstore_dir> <spec_json>
 
 <spec_json> is a JSON array, one entry per activity:
-    [{"activityId": "25488042275",
-      "name": "Mindset Reset Mediation",                                    # optional
+    [{"activityId": "12345678901",
+      "name": "Morning Meditation",                                         # optional
       "activityType": {"typeId": 202, "typeKey": "meditation", "parentTypeId": 4},  # optional
       "eventType": {"typeId": 8, "typeKey": "fitness"}}]                    # optional
 
