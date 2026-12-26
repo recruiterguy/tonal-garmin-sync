@@ -100,10 +100,16 @@ def upload(fit_path, tokenstore):
     activity_id = first_internal_id(detailed)
 
     if activity_id is None:
-        outcome, activity_id = poll_upload_status(g, detailed)
+        # A failure can come back in the upload reply itself or while polling.
+        outcome, detail = failure_outcome(detailed) or poll_upload_status(g, detailed)
         if outcome == "duplicate":
             out({"status": "duplicate"})
             return
+        if outcome == "rejected":
+            # Not in Garmin, so it must not be recorded as synced.
+            out({"status": "error", "error": f"Garmin rejected the file: {detail}"})
+            sys.exit(4)
+        activity_id = detail
 
     out({
         "status": "uploaded",
@@ -122,6 +128,18 @@ def first_internal_id(detailed):
     return None
 
 
+def failure_outcome(detailed):
+    """('duplicate', None) or ('rejected', reason) if Garmin reported a failure, else None."""
+    failures = detailed.get("failures") or []
+    if not failures:
+        return None
+    text = json.dumps(failures, default=str)
+    codes = [m.get("code") for f in failures for m in (f.get("messages") or []) if isinstance(m, dict)]
+    if "duplicate" in text.lower() or 202 in codes:
+        return "duplicate", None
+    return "rejected", text[:500]
+
+
 def creation_millis(text):
     """'2026-11-02 11:14:20.486 GMT' -> epoch ms, the form the status URL expects."""
     for fmt in ("%Y-%m-%d %H:%M:%S.%f GMT", "%Y-%m-%d %H:%M:%S GMT"):
@@ -136,7 +154,8 @@ def creation_millis(text):
 def poll_upload_status(g, detailed, tries=10, delay=2.0, first_delay=3.0):
     """GET /activity-service/activity/status/<creationDate ms>/<uploadUuid, no hyphens>.
 
-    Returns (outcome, activity_id) with outcome 'ok', 'duplicate' or 'unknown'.
+    Returns ('ok', activity_id), ('duplicate', None), ('rejected', reason) or
+    ('unknown', None) if Garmin never gave an answer.
     Garmin needs a few seconds to process the file; an early check comes back
     empty (the library may raise on the empty body), which just means retry.
     """
@@ -164,13 +183,9 @@ def poll_upload_status(g, detailed, tries=10, delay=2.0, first_delay=3.0):
             activity_id = first_internal_id(result)
             if activity_id is not None:
                 return "ok", activity_id
-            failures = result.get("failures") or []
-            if failures:
-                text = json.dumps(failures, default=str).lower()
-                codes = [m.get("code") for f in failures for m in (f.get("messages") or []) if isinstance(m, dict)]
-                if "duplicate" in text or 202 in codes:
-                    return "duplicate", None
-                return "unknown", None
+            failed = failure_outcome(result)
+            if failed:
+                return failed
             time.sleep(delay)
     finally:
         lib_log.setLevel(previous)

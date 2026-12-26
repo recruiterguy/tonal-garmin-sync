@@ -18,6 +18,8 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { barLoadFactor, normalizeWorkout } from '../src/fit.js';
+import { Garmin } from '../src/garmin.js';
+import type { RecentActivity } from '../src/garmin.js';
 import type { Movements } from '../src/movements.js';
 import { Tonal, isSyncable, isAuthFailure, isHttpStatus } from '../src/tonal.js';
 import { SyncService } from '../src/sync.js';
@@ -166,6 +168,19 @@ const retried = await svc.runSyncRecent(1, { dryRun: true });
 check('workout still syncs despite the stale token', retried[0]?.status === 'would-sync', `got ${retried[0]?.status}`);
 check('the retry re-authenticated', logins === 2, `logins=${logins}`);
 await fs.rm(dir2, { recursive: true, force: true });
+
+console.log('\n== a watch recording is not mistaken for the upload ==');
+{
+  const start = new Date('2026-11-26T18:00:00Z');
+  const watch = { activityId: 'watch', name: 'Strength', startTimeGMT: '2026-11-26 18:03:52' };
+  const ours = { activityId: 'ours', name: 'Strength', startTimeGMT: '2026-11-26 18:00:01' };
+  const find = (recent: RecentActivity[]): Promise<string | undefined> => {
+    const garmin = Object.assign(Object.create(Garmin.prototype), { listRecent: async () => recent }) as Garmin;
+    return garmin.findActivityByStart(start, 'W', undefined, 1);
+  };
+  check('upload not listed yet: watch recording is not picked', (await find([watch])) === undefined);
+  check('both listed: the upload is picked', (await find([watch, ours])) === 'ours');
+}
 
 console.log(failures === 0 ? '\nALL PASS\n' : `\n${failures} FAILURE(S)\n`);
 process.exit(failures === 0 ? 0 : 1);

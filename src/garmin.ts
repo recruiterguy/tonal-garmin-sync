@@ -152,6 +152,10 @@ export class Garmin {
    * Garmin directly. Retries briefly since a fresh upload can take a few
    * seconds to show up in the activity list.
    *
+   * The window is tight on purpose: our upload keeps Tonal's start time, while
+   * a watch recording of the same workout can start minutes away and would
+   * otherwise be picked whenever the upload isn't listed yet.
+   *
    * Refuses to guess: if more than one activity is in the window (e.g. the
    * same workout was also recorded on a watch), only an exact name match is
    * accepted; otherwise returns undefined so nothing gets tagged wrongly.
@@ -159,7 +163,7 @@ export class Garmin {
   async findActivityByStart(
     start: Date,
     name: string,
-    toleranceMs = 5 * 60 * 1000,
+    toleranceMs = 10 * 1000,
     tries = 3,
     delayMs = 5000,
   ): Promise<string | undefined> {
