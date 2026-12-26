@@ -45,9 +45,6 @@ def resolve_gear_uuid(g, gear_name: str):
     for item in gear_list:
         if name_of(item).lower() == target:
             return item.get("uuid"), available
-    for item in gear_list:
-        if target in name_of(item).lower():
-            return item.get("uuid"), available
     return None, available
 
 

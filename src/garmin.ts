@@ -186,30 +186,21 @@ export class Garmin {
    * of the real activity id) by matching on start time.
    */
   /**
-   * Find the Garmin activity whose start time is closest to `start`, within
-   * `toleranceMs`. Used when the uploader couldn't get the activity id from
+   * Find our upload in Garmin's activity list by start time (see
+   * matchByStart). Used when the uploader couldn't get the activity id from
    * Garmin directly. Retries briefly since a fresh upload can take a few
    * seconds to show up in the activity list.
-   *
-   * Refuses to guess: if more than one activity is in the window (e.g. the
-   * same workout was also recorded on a watch), only an exact name match is
-   * accepted; otherwise returns undefined so nothing gets tagged wrongly.
    */
   async findActivityByStart(
     start: Date,
     name: string,
-    toleranceMs = 5 * 60 * 1000,
     tries = 3,
     delayMs = 5000,
   ): Promise<string | undefined> {
     for (let attempt = 1; attempt <= tries; attempt++) {
       const recent = await this.listRecent(20);
-      const inWindow = pickByStart(recent, start, toleranceMs);
-      if (inWindow.length === 1) return inWindow[0].activityId;
-      if (inWindow.length > 1) {
-        const named = inWindow.filter((a) => (a.name ?? '').trim() === name.trim());
-        return named.length === 1 ? named[0].activityId : undefined;
-      }
+      const match = matchByStart(recent, start, name);
+      if (match) return match.activityId;
       if (attempt < tries) await new Promise((r) => setTimeout(r, delayMs));
     }
     return undefined;
@@ -246,7 +237,24 @@ export class Garmin {
   }
 }
 
-/** Activities whose GMT start is within `toleranceMs` of `start`. Exported for tests. */
+/**
+ * The Garmin activity that is our upload of a workout started at `start`.
+ *
+ * The window is tight on purpose: our upload keeps Tonal's start time, while a
+ * watch recording of the same workout can start minutes away and would
+ * otherwise be picked whenever the upload isn't listed.
+ *
+ * Refuses to guess: if more than one activity is in the window, only an exact
+ * name match is accepted; otherwise returns undefined.
+ */
+export function matchByStart(recent: RecentActivity[], start: Date, name: string): RecentActivity | undefined {
+  const inWindow = pickByStart(recent, start, 10 * 1000);
+  if (inWindow.length <= 1) return inWindow[0];
+  const named = inWindow.filter((a) => (a.name ?? '').trim() === name.trim());
+  return named.length === 1 ? named[0] : undefined;
+}
+
+/** Activities whose GMT start is within `toleranceMs` of `start`. */
 export function pickByStart(recent: RecentActivity[], start: Date, toleranceMs: number): RecentActivity[] {
   return recent.filter((a) => {
     if (!a.startTimeGMT) return false;
