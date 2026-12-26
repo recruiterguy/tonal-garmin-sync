@@ -176,10 +176,43 @@ console.log('\n== a watch recording is not mistaken for the upload ==');
   const ours = { activityId: 'ours', name: 'Strength', startTimeGMT: '2026-11-26 18:00:01' };
   const find = (recent: RecentActivity[]): Promise<string | undefined> => {
     const garmin = Object.assign(Object.create(Garmin.prototype), { listRecent: async () => recent }) as Garmin;
-    return garmin.findActivityByStart(start, 'W', undefined, 1);
+    return garmin.findActivityByStart(start, 'W', 1);
   };
   check('upload not listed yet: watch recording is not picked', (await find([watch])) === undefined);
   check('both listed: the upload is picked', (await find([watch, ours])) === 'ours');
+  const twin = { ...ours, activityId: 'twin' };
+  check('two at the same time: no guess', (await find([ours, twin])) === undefined);
+  check('two at the same time: exact name wins', (await find([ours, { ...twin, name: 'W' }])) === 'twin');
+}
+
+console.log('\n== a duplicate still gets its Garmin id and gear ==');
+{
+  const dir3 = await fs.mkdtemp(path.join(os.tmpdir(), 'tgs-test-'));
+  const dup = new SyncService({
+    tonalEmail: 'x', tonalPassword: 'x', webhookSecret: 'x', port: 0, dataDir: dir3,
+    tonalWeightUnit: 'lb', garminDisplayUnit: 'kg', pollIntervalMinutes: 0, pollLookback: 3, garminGearName: 'Tonal',
+  });
+  await dup.init();
+  const tagged: string[] = [];
+  sessionDead = false;
+  Object.assign(dup, {
+    tonal: client,
+    movements: movementsStub,
+    garmin: {
+      uploadFit: async () => ({ status: 'duplicate' }),
+      findActivityByStart: async () => 'g1',
+      attachGear: async (_gear: string, ids: string[]) => {
+        tagged.push(...ids);
+        return ids.map((activityId) => ({ activityId, attached: true }));
+      },
+    },
+  });
+  const [res] = await dup.runSyncRecent(1);
+  const saved = JSON.parse(await fs.readFile(path.join(dir3, 'sync-state.json'), 'utf8'));
+  check('still reported as a duplicate', res.status === 'duplicate', `got ${res.status}`);
+  check('its Garmin id is saved', saved.syncedActivities.e?.garminUploadId === 'g1');
+  check('gear is attached', tagged.join() === 'g1');
+  await fs.rm(dir3, { recursive: true, force: true });
 }
 
 console.log(failures === 0 ? '\nALL PASS\n' : `\n${failures} FAILURE(S)\n`);

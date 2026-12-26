@@ -273,9 +273,10 @@ export class SyncService {
     await this.store.recordSync(record);
 
     let garminActivityId = upload.activityId;
-    if (upload.status === 'uploaded' && !garminActivityId) {
+    if (!garminActivityId) {
       // Garmin processed the upload asynchronously and never told us the
-      // activity id. Match it by start time rather than guess.
+      // activity id, or already had the file (e.g. we were restarted before
+      // recording it). Match it by start time rather than guess.
       try {
         garminActivityId = await this.garmin!.findActivityByStart(workout.startTime, workout.name);
         if (garminActivityId) {
@@ -283,7 +284,7 @@ export class SyncService {
           await this.store.recordSync({ ...record, garminUploadId: garminActivityId });
         } else {
           console.warn(
-            `[sync] ${activityId} uploaded but no Garmin activity id found (import ${upload.importId ?? '?'}); ` +
+            `[sync] ${activityId} ${upload.status} but no Garmin activity id found (import ${upload.importId ?? '?'}); ` +
               `run fix-garmin-ids later to recover it`,
           );
         }
@@ -292,7 +293,7 @@ export class SyncService {
       }
     }
 
-    if (upload.status === 'uploaded' && garminActivityId && this.config.garminGearName) {
+    if (garminActivityId && this.config.garminGearName) {
       try {
         const [result] = await this.garmin!.attachGear(this.config.garminGearName, [garminActivityId]);
         if (result?.attached) {

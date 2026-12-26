@@ -18,7 +18,7 @@ import { Garmin } from '../src/garmin.js';
 async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry');
-  const gearName = args.find((a) => !a.startsWith('--'));
+  const gearName = args.filter((a) => !a.startsWith('--')).join(' ');
 
   if (!gearName) {
     console.error('Usage: npm run add-gear -- <gear name> [--dry]');
@@ -29,9 +29,7 @@ async function main() {
   const store = new Store(config.dataDir);
   await store.init();
 
-  const records = Object.values(store.allRecords()).filter(
-    (r) => r.garminStatus === 'uploaded' && r.garminUploadId !== undefined,
-  );
+  const records = Object.values(store.allRecords()).filter((r) => r.garminUploadId !== undefined);
 
   if (records.length === 0) {
     console.log('No synced activities with a Garmin upload id found — nothing to do.');
