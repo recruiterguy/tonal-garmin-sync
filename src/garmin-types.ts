@@ -6,6 +6,9 @@
  * /activity-service/activity/eventTypes.
  */
 
+import type { Config } from './config.js';
+import type { TonalActivitySummaryLoose } from './types.js';
+
 export interface GarminActivityType {
   typeId: number;
   typeKey: string;
@@ -17,21 +20,25 @@ export interface GarminEventType {
   typeKey: string;
 }
 
-/** What every Tonal FIT upload arrives as (the encoder writes sport=training/strength). */
-export const STRENGTH_TRAINING: GarminActivityType = { typeId: 13, typeKey: 'strength_training', parentTypeId: 29 };
+/** What to set on a Garmin activity; undefined fields are left as they are. */
+export interface ActivityDetails {
+  name?: string;
+  activityType?: GarminActivityType;
+  eventType?: GarminEventType;
+}
 
 /**
  * Tonal `primaryTrainingTypeName` (lowercased) -> Garmin activity type.
  * Anything not listed — including no label at all, which is what custom
- * workouts carry, and "Strength" — stays Strength Training.
+ * workouts carry, "Strength" and "High Intensity" (logged sets, like any
+ * strength workout) — stays Strength Training.
  */
 const BY_TONAL_TRAINING_TYPE: Record<string, GarminActivityType> = {
   meditation: { typeId: 202, typeKey: 'meditation', parentTypeId: 4 },
   yoga: { typeId: 163, typeKey: 'yoga', parentTypeId: 29 },
   mobility: { typeId: 255, typeKey: 'mobility', parentTypeId: 29 },
   pilates: { typeId: 160, typeKey: 'pilates', parentTypeId: 29 },
-  breathwork: { typeId: 164, typeKey: 'breathwork', parentTypeId: 4 },
-  hiit: { typeId: 180, typeKey: 'hiit', parentTypeId: 29 },
+  'mat pilates': { typeId: 160, typeKey: 'pilates', parentTypeId: 29 },
 };
 
 export const EVENT_TYPES: Record<string, GarminEventType> = {
@@ -50,6 +57,26 @@ export const EVENT_TYPES: Record<string, GarminEventType> = {
 export function garminTypeForTonal(trainingType: string | undefined | null): GarminActivityType | undefined {
   if (!trainingType) return undefined;
   return BY_TONAL_TRAINING_TYPE[trainingType.trim().toLowerCase()];
+}
+
+/** "Pumped - WO13 (W3D3)" for a program workout, otherwise just the workout name. */
+export function garminTitle(workoutName: string, programName: string | undefined | null): string {
+  const program = programName?.trim();
+  if (!program || workoutName.toLowerCase().startsWith(program.toLowerCase())) return workoutName;
+  return `${program} - ${workoutName}`;
+}
+
+/** The title, activity type and event type a synced workout should have in Garmin. */
+export function detailsFor(
+  workoutName: string,
+  summary: TonalActivitySummaryLoose | undefined,
+  config: Config,
+): ActivityDetails {
+  return {
+    name: config.garminSetTitle !== false ? garminTitle(workoutName, summary?.programName) : undefined,
+    activityType: garminTypeForTonal(summary?.primaryTrainingTypeName),
+    eventType: config.garminEventType,
+  };
 }
 
 /** Parse GARMIN_EVENT_TYPE. Accepts the key ("fitness") or the dropdown label ("Special Event"). */

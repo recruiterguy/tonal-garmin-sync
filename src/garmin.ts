@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import type { GarminActivityType, GarminEventType } from './garmin-types.js';
+import type { ActivityDetails } from './garmin-types.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -105,10 +105,7 @@ export class Garmin {
    * Best-effort: returns what Garmin applied and what it now holds; throws only
    * if the helper couldn't run or couldn't authenticate.
    */
-  async setDetails(
-    activityId: string,
-    details: { name?: string; activityType?: GarminActivityType; eventType?: GarminEventType },
-  ): Promise<DetailsResult> {
+  async setDetails(activityId: string, details: ActivityDetails): Promise<DetailsResult> {
     const spec = JSON.stringify([{ activityId, ...details }]);
     let stdout: string;
     try {

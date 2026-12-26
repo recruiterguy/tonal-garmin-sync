@@ -23,9 +23,9 @@ No phone notification? It can poll instead — see [iPhone & polling](docs/iphon
 - Heart-rate graph, zones and training effect, if you pair an HR monitor to your Tonal
 - Warm-up and cool-down blocks
 - Calories from Tonal
-- The workout's Tonal name as the Garmin title ("Full Body Strength", not "Strength Training")
-- Meditation, yoga, mobility, Pilates, breathwork and HIIT sessions filed under
-  the matching Garmin activity type; strength and custom workouts stay Strength Training
+- Tonal's program and workout name as the Garmin title ("Pumped - WO13 (W3D3)", not "Strength Training")
+- Meditation, yoga, mobility and Pilates sessions filed under the matching Garmin
+  activity type; everything else stays Strength Training
 - Optionally, a Garmin event type on every activity (`GARMIN_EVENT_TYPE`, e.g. `fitness`)
 - No duplicates, ever — each workout syncs once
 
@@ -109,11 +109,12 @@ Garmin names every uploaded file after its sport, so without help every Tonal
 workout lands as "Strength Training", filed as Uncategorized. Right after each upload the
 service updates the Garmin activity:
 
-- **Title** — set to the Tonal workout name. `GARMIN_SET_TITLE=false` turns this off.
+- **Title** — the Tonal workout name, with the program name in front if it was
+  part of one. `GARMIN_SET_TITLE=false` turns this off.
 - **Activity type** — taken from Tonal's training-type label. Meditation, Yoga,
-  Mobility, Pilates, Breathwork and HIIT map to the Garmin type of the same name;
-  anything else (Strength, or no label, which is what custom workouts carry)
-  stays Strength Training.
+  Mobility and Pilates map to the Garmin type of the same name, and Mat Pilates to
+  Pilates; anything else (Strength, High Intensity, or no label, which is what
+  custom workouts carry) stays Strength Training.
 - **Event type** — only if `GARMIN_EVENT_TYPE` is set. One of `race`,
   `recreation`, `special_event`, `training`, `transportation`, `touring`,
   `geocaching`, `fitness`, `uncategorized`.
@@ -126,6 +127,9 @@ same treatment (nothing is re-uploaded):
 docker compose exec tonal-garmin-sync npm run apply-details -- --dry   # preview
 docker compose exec tonal-garmin-sync npm run apply-details            # do it
 ```
+
+This replaces any title you typed in Garmin yourself. The preview shows the current
+title next to the new one, so check it first.
 
 If your synced workouts predate the activity-id fix, run `npm run fix-garmin-ids`
 first — `apply-details` trusts the stored Garmin id.
